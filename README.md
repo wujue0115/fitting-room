@@ -1,10 +1,10 @@
 <br>
 
 <p align="center">
-  <img src="./public/favicon.svg" width="96" alt="form logo">
+  <img src="./public/favicon.svg" width="96" alt="fitting room logo">
 </p>
 
-<h1 align="center">form — 個人試衣間</h1>
+<h1 align="center">fitting room — 個人試衣間</h1>
 
 <p align="center">建立自己的身形，試試不同裙型，從每個角度找到喜歡的比例。</p>
 
