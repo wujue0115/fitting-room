@@ -44,7 +44,7 @@ function profile(rings: Ring[], u: number) {
   return { y: mix(a.y, b.y, v - i), x: mix(a.x, b.x, t), z: mix(a.z, b.z, t) }
 }
 
-export function createMannequin(settings: FittingSettings) {
+export function createMannequin(settings: FittingSettings, useRealBody = false) {
   const group = new THREE.Group()
   const { body: b, garment: g } = settings
   const skin = new THREE.MeshStandardMaterial({ color: '#e5ded2', roughness: .64 })
@@ -86,9 +86,11 @@ export function createMannequin(settings: FittingSettings) {
     mesh(geometry, skin, name)
   }
 
+  if (!useRealBody) {
   oval(0, height - 10.5, 0, 7.1, 10.5, 7, 'head')
   oval(0, height - 23, 0, 4.1, 7, 4, 'neck')
   // The bodice replaces the hidden torso surface, so skin cannot flicker through it.
+  }
   const topRings = [
     { y: shoulder + 2, x: shoulderWidth, z: 7.6 },
     { y: shoulder - 11, x: br + .8, z: br * .74 + .8 },
@@ -108,6 +110,7 @@ export function createMannequin(settings: FittingSettings) {
     return new THREE.Vector3(Math.sin(angle) * x, y, Math.cos(angle) * z)
   }, 16), shirt, 'shoulders')
 
+  if (!useRealBody) {
   const pelvisRings = [
     { y: waist - .5, x: wr, z: wr * .74 },
     { y: hipY, x: hr, z: hr * .74 },
@@ -145,6 +148,7 @@ export function createMannequin(settings: FittingSettings) {
     oval(side * legX, 3, b.foot * .24, 3.8, 3, b.foot / 2, 'foot')
   }
 
+  }
   const garmentWaist = Math.max(wr + 1.3, radius(g.waist * 2))
   const hip = Math.max(hr + 1.8, garmentWaist + .8)
   const straight = settings.kind === 'skirt' && settings.skirtStyle === 'straight'

@@ -2,6 +2,8 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
 import { createMannequin, disposeMannequin } from '../three/mannequin'
 const props=defineProps<{
  body:{height:number;leg:number;shoulder:number;bust:number;waist:number;hip:number;foot:number}
@@ -13,10 +15,23 @@ const host=ref<HTMLDivElement>(),failed=ref(false),rotating=ref(false)
 let renderer:THREE.WebGLRenderer|undefined, controls:OrbitControls|undefined, observer:ResizeObserver|undefined
 let scene:THREE.Scene,camera:THREE.PerspectiveCamera,model:THREE.Group
 let frame=0
+let bodyAsset:THREE.Group|undefined
+let alive=true
 function rebuild(){
  if(!scene)return
  if(model){scene.remove(model);disposeMannequin(model)}
- model=createMannequin(props)
+ model=createMannequin(props,!!bodyAsset)
+ if(bodyAsset){
+  const person=cloneSkeleton(bodyAsset)
+  person.traverse(object=>{if(object instanceof THREE.Mesh){object.geometry=object.geometry.clone();object.material=new THREE.MeshStandardMaterial({color:'#d8ad95',roughness:.82,side:THREE.DoubleSide})}})
+  const bounds=new THREE.Box3().setFromObject(person)
+  const size=new THREE.Vector3(),center=new THREE.Vector3();bounds.getSize(size);bounds.getCenter(center)
+  const scale=props.body.height/size.y
+  person.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale)
+  person.scale.set(scale*(props.body.shoulder/38)*.97,scale,scale*((props.body.bust+props.body.hip)/178)*.96)
+  person.traverse(object=>{if(object instanceof THREE.Mesh){object.castShadow=true;object.receiveShadow=true}})
+  model.add(person)
+ }
  scene.add(model)
 }
 function angleView(angle:number){
@@ -37,13 +52,14 @@ onMounted(()=>{
  const light=new THREE.DirectionalLight('#fff8ed',2.4);light.position.set(-90,230,130);light.castShadow=true;light.shadow.mapSize.set(2048,2048);Object.assign(light.shadow.camera,{left:-130,right:130,top:220,bottom:-130,near:1,far:600});light.shadow.normalBias=.5;light.shadow.bias=-.00015;scene.add(light)
  const fill=new THREE.DirectionalLight('#e4edf5',1.4);fill.position.set(130,100,-100);scene.add(fill)
  const floor=new THREE.Mesh(new THREE.CircleGeometry(85,96),new THREE.MeshStandardMaterial({color:'#e5e8de',roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.15;floor.receiveShadow=true;scene.add(floor)
- model=new THREE.Group();scene.add(model);rebuild();controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.enablePan=false;controls.minDistance=150;controls.maxDistance=600;controls.minPolarAngle=.2;controls.maxPolarAngle=Math.PI*.54;controls.autoRotateSpeed=1.4;reset()
+ model=new THREE.Group();scene.add(model);rebuild();
+ new GLTFLoader().load('/models/female-base-mesh.glb',gltf=>{if(!alive)return;bodyAsset=gltf.scene;rebuild()},undefined,()=>{ /* Keep the generated fallback mannequin. */ });controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.enablePan=false;controls.minDistance=150;controls.maxDistance=600;controls.minPolarAngle=.2;controls.maxPolarAngle=Math.PI*.54;controls.autoRotateSpeed=1.4;reset()
  observer=new ResizeObserver(()=>{if(!host.value||!renderer)return;const {width,height}=host.value.getBoundingClientRect();if(!width||!height)return;renderer.setSize(width,height);camera.aspect=width/height;camera.updateProjectionMatrix()});observer.observe(host.value!)
  const animate=()=>{frame=requestAnimationFrame(animate);controls!.autoRotate=rotating.value;controls!.update();renderer!.render(scene,camera)};animate()
  }catch{failed.value=true}
 })
 watch(()=>[props.body,props.garment,props.kind,props.skirtStyle,props.color,props.lining],rebuild,{deep:true})
-onBeforeUnmount(()=>{cancelAnimationFrame(frame);observer?.disconnect();controls?.dispose();if(model){scene?.remove(model);disposeMannequin(model)};scene?.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const m=Array.isArray(o.material)?o.material:[o.material];m.forEach(v=>v.dispose())}if(o instanceof THREE.LineSegments){o.geometry.dispose();const m=Array.isArray(o.material)?o.material:[o.material];m.forEach(v=>v.dispose())}});renderer?.domElement.removeEventListener('webglcontextlost',onLost);renderer?.dispose()})
+onBeforeUnmount(()=>{alive=false;cancelAnimationFrame(frame);observer?.disconnect();controls?.dispose();if(model){scene?.remove(model);disposeMannequin(model)};scene?.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const m=Array.isArray(o.material)?o.material:[o.material];m.forEach(v=>v.dispose())}if(o instanceof THREE.LineSegments){o.geometry.dispose();const m=Array.isArray(o.material)?o.material:[o.material];m.forEach(v=>v.dispose())}});renderer?.domElement.removeEventListener('webglcontextlost',onLost);renderer?.dispose()})
 </script>
 <template><div class="three-preview"><div ref="host" class="three-canvas"/><div v-if="failed" class="three-fallback"><p>此裝置暫時無法顯示 3D 預覽</p><button @click="emit('fallback')">切換 2D 預覽</button></div><template v-else><div class="three-actions"><button :aria-pressed="rotating" @click="rotating=!rotating">{{rotating?'Ⅱ 暫停旋轉':'↻ 自動旋轉'}}</button><button @click="reset">重設視角</button></div><div class="three-views"><button @click="angleView(0)">正面</button><button @click="angleView(Math.PI/2)">側面</button><button @click="angleView(Math.PI)">背面</button></div><p class="three-hint">拖曳旋轉 · 滾輪或雙指縮放</p></template></div></template>
 <style scoped>
